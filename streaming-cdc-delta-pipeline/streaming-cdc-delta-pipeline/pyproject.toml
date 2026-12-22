@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "streaming-cdc-delta-pipeline"
+version = "0.1.0"
+description = "Structured Streaming / CDC-style ELT into Delta Lake: watermarking, deduplication, version-guarded MERGE upserts, data-quality and reconciliation checks. Synthetic data only."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Bhargav Ambati" }]
+keywords = ["cdc", "delta-lake", "databricks", "pyspark", "structured-streaming", "data-engineering"]
+# The pure-Python core has NO runtime dependencies on purpose: the logic is
+# testable anywhere. Spark/Databricks provide PySpark + Delta at runtime.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "PyYAML>=6", "ruff>=0.5"]
+# Only for running the Spark template outside Databricks; on Databricks
+# these are preinstalled. delta-spark version must match your Spark version.
+spark = ["pyspark>=3.5", "delta-spark>=3.2"]
+
+[project.scripts]
+streaming-cdc = "streaming_cdc.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]  # line length is a guideline here, readability first

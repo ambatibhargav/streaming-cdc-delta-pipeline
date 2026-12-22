@@ -1,0 +1,7 @@
+# Runtime requirements for the local demo and tests: none.
+# The pure-Python core uses only the standard library.
+#
+# For development/CI (pytest, PyYAML config parsing, ruff):
+#   pip install -e ".[dev]"
+# For running the Spark template outside Databricks:
+#   pip install -e ".[spark]"

@@ -1,0 +1,31 @@
+# Example pipeline configuration. Copy to pipeline.yaml and adjust.
+# NO SECRETS IN THIS FILE (or any committed file): credentials belong in
+# Databricks secret scopes / Azure Key Vault / GitHub Actions secrets and
+# are referenced by name only.
+
+source:
+  # Options: delta (bronze table), autoloader (files in ADLS Gen2),
+  # kafka / event_hubs. The MERGE logic downstream is identical either way.
+  type: delta
+  bronze_table: main.cdc_demo.bronze_customer_events
+
+target:
+  silver_table: main.cdc_demo.silver_customers
+  gold_table: main.cdc_demo.gold_customers_by_city
+
+streaming:
+  # Event-time watermark: how long to wait for late events before
+  # declaring a period complete (and before dedup state can be dropped).
+  watermark_delay: "2 minutes"
+  # availableNow = drain what's available then stop (scheduled job).
+  # Use e.g. "1 minute" for a continuously running stream.
+  trigger: availableNow
+  # Unity Catalog Volume path; each streaming query needs its OWN
+  # checkpoint directory -- never share one between queries.
+  checkpoint_location: /Volumes/main/cdc_demo/checkpoints/customer_cdc
+
+quality:
+  max_ingest_lag_minutes: 60
+  # Alert (don't silently drop) when duplicate/late rates spike.
+  max_duplicate_rate: 0.05
+  max_late_rate: 0.05

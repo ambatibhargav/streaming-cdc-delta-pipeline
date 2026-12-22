@@ -1,0 +1,59 @@
+# Databricks Jobs definition (template -- deploy with the Databricks CLI
+# `databricks jobs create --json @config/databricks_job.yaml`, Databricks
+# Asset Bundles, or recreate the same settings in the Jobs UI).
+#
+# This is a TEMPLATE: it has not been deployed from this repo. Table and
+# checkpoint paths assume a Unity Catalog schema `main.cdc_demo`; adjust to
+# your workspace. No secrets are stored here.
+name: streaming-cdc-delta-pipeline
+description: >-
+  CDC micro-batch ELT: bronze change events -> silver current-state Delta
+  table via watermarked dedup and version-guarded MERGE. Runs with an
+  availableNow trigger (drain and stop), so it can be scheduled like a
+  batch job while keeping streaming semantics.
+
+# Every 15 minutes on weekdays (Quartz cron, UTC). Remove the schedule to
+# run continuously with a processingTime trigger instead.
+schedule:
+  quartz_cron_expression: "0 0/15 * * * ?"
+  timezone_id: Europe/London
+  pause_status: PAUSED
+
+tasks:
+  - task_key: cdc_merge
+    notebook_task:
+      # Path of notebooks/databricks_streaming_cdc.py once imported into
+      # the workspace (Git Folders keeps this in sync with the repo).
+      notebook_path: /Workspace/streaming-cdc-delta-pipeline/notebooks/databricks_streaming_cdc
+      base_parameters:
+        bronze_table: main.cdc_demo.bronze_customer_events
+        silver_table: main.cdc_demo.silver_customers
+        checkpoint_location: /Volumes/main/cdc_demo/checkpoints/customer_cdc
+        watermark_delay: "2 minutes"
+        trigger: availableNow
+    # Serverless compute keeps this runnable on Databricks Free Edition;
+    # on a paid workspace a single-node job cluster is also fine for this
+    # volume -- the MERGE, not the cluster size, is the interesting part.
+    environment_key: serverless
+
+  - task_key: quality_and_reconciliation
+    depends_on:
+      - task_key: cdc_merge
+    notebook_task:
+      notebook_path: /Workspace/streaming-cdc-delta-pipeline/notebooks/databricks_streaming_cdc
+      base_parameters:
+        mode: quality
+        bronze_table: main.cdc_demo.bronze_customer_events
+        silver_table: main.cdc_demo.silver_customers
+    environment_key: serverless
+
+environments:
+  - environment_key: serverless
+    spec:
+      environment_version: "2"
+
+max_retries: 2
+timeout_seconds: 3600
+tags:
+  project: streaming-cdc-delta-pipeline
+  data: synthetic-only
